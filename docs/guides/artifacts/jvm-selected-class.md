@@ -33,6 +33,17 @@ rea extract-artifact /work/archives/classes.jar \
   --output-root /work/input --json
 ```
 
+If the CLI returns `VALIDATION_ERROR`, check `fieldErrors` before
+looking for a damaged archive. Each `path` identifies what to correct
+in the `--jar-class` argument.
+
+- `jarClass` can indicate malformed JSON, such as a missing closing brace.
+- `jarClass.internal_name` with `missing: false` means the name was
+  supplied. For example, replace `sample.Example` with `sample/Example`.
+- `jarClass.java_release` with `missing: true` means the key was omitted.
+  Explicit `null` gives the same `invalid_type` code with `missing: false`.
+  Supply the intended release as a number, such as `8`.
+
 With MCP, call `open_binary` with the archive path. Then call
 `extract_artifact` with the same selector as `jar_class` and a new
 `output_root`. For a JAR inside a WAR or EAR, extract that JAR by occurrence
@@ -280,14 +291,18 @@ arrays in `Document.class` stay the same across both views.
 ### A Java 8 bridge method
 
 For a class `sample/Word` that implements `Comparable<Word>`, check
-both forms of `compareTo` before reporting that one is missing.
+both forms of `compareTo` before reporting that one is missing. From
+the repository root, compile the fixture into a fresh directory. The
+`sample` package adds a directory under the `-d` output root.
 
 ```sh
-rea inspect-jvm-members ./input/Word.class --table methods --name compareTo --include-bytecode --json
+javac --release 8 -g:none -d ./input tests/fixtures/jvm/Word.java
+rea inspect-jvm-members ./input/sample/Word.class --table methods --name compareTo --include-bytecode --json
 ```
 
-In a fixture compiled with `javac --release 8 -g:none`, the typed method
-had descriptor `(Lsample/Word;)I`. The compiler also emitted a method with
+In `normalized_result.items`, compare `descriptor`, `access_flag_names`
+and `bytecode.byte_length` for the two rows. The typed method has
+descriptor `(Lsample/Word;)I`. The compiler also emitted a method with
 descriptor `(Ljava/lang/Object;)I` and flags `bridge` and `synthetic`.
 Its bytecode casts the argument to `Word` and calls the typed method.
 
